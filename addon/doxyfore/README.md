@@ -144,6 +144,7 @@ tools/doxyfore.cmd          обёртка фильтра для Windows
 tools/forecheck.py          проверка JSON и сравнение источников
 tools/fore.schema.json      JSON-схема выгрузки (справочно)
 fore/FOREDOC_EXPORT.fore    выгрузка метаданных со стенда (Fore, API Форсайт)
+fore/FOREDOCEXPORT.fore     форма для тестирования на стенде (кнопки + лог)
 tests/                      юнит-тесты и образцы выгрузки
 docs/generated/             сгенерированные страницы (артефакт)
 build/                      fore.json и HTML (артефакт)
@@ -165,17 +166,21 @@ python tools/forecheck.py tests/stand-export.sample.json --compare build/fore.js
 
 ## Тестирование на стенде
 
-Модуль `fore/FOREDOC_EXPORT.fore` (версия 1.0) готов к проверке на стенде:
+Модуль `fore/FOREDOC_EXPORT.fore` (версия 1.0) и форма `fore/FOREDOCEXPORT.fore`
+готовы к проверке на стенде:
 
 * `ForeDocSelfTest` — 9 проверок экранирования JSON/XML-комментариев без обращения
   к репозиторию, возвращает текстовый отчёт;
 * `ForeDocExportDemo` — пишет `C:\temp\foredoc\fore.json` и возвращает путь;
 * `ForeDocExport(Ids, OutPath)` — выгрузка набора сборок; ошибка одной сборки не
   срывает остальные;
-* запись файла — UTF-8 (`File.OpenTextWriter` + `CodePage.UTF8`), каталог создаётся.
+* запись файла — UTF-8 (`File.OpenTextWriter` + `CodePage.UTF8`), каталог создаётся;
+* форма `FOREDOCEXPORT` — поля Id/пути, кнопки «Самопроверка», «Демо-выгрузка»,
+  «Выгрузить сборки» и лог в Memo: тестировать можно без правки кода.
 
 Полный пошаговый план, ожидаемые результаты, чек-лист и таблица типовых проблем —
-в [docs/STAND-TEST.md](docs/STAND-TEST.md).
+в [docs/STAND-TEST.md](docs/STAND-TEST.md). Готовый архив для передачи на стенд:
+`dist/foredoc-stand-1.0.zip`.
 
 ## Проверено
 
