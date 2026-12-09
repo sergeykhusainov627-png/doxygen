@@ -1,5 +1,7 @@
 // ID: FOREDOC_EXPORT
 // REFS: Fore;Metabase;Io
+// VER: 1.0 (стенд-тест: ForeDocSelfTest, ForeDocExportDemo)
+//
 // Экспорт метаданных сборок Fore в JSON — вход для tools/fore2md.py (Doxygen).
 //
 // Что выгружается: классы/интерфейсы/перечисления (имя, тип, родитель, доступ,
@@ -8,15 +10,24 @@
 // Ограничение: поля класса через IForeClass не доступны — они извлекаются только
 // разбором .fore (tools/fore2json.py); константы и глобальные Var — там же.
 //
-// Схема JSON совпадает с tools/fore2json.py, поэтому оба источника взаимозаменяемы:
+// Схема JSON совпадает с tools/fore2json.py, поэтому источники взаимозаменяемы:
+//     python tools/forecheck.py build/fore.json
 //     python tools/fore2md.py --json build/fore.json --out docs/generated
 //
-// Пример вызова (код модуля/формы на стенде):
-//     ForeDocExport("SCHEDULER;TASKCONTAINERLIB;UIFACTORY", "F:\\temp\\fore.json");
+// Порядок тестирования на стенде — docs/STAND-TEST.md.
 
 Const
+	// Версия формата выгрузки (см. tools/fore.schema.json)
+	FD_VERSION = "1.0";
 	// Разделитель списка идентификаторов сборок в параметре Ids
 	FD_ID_SEP = ";";
+	// Каталог и файл демонстрационной выгрузки (путь можно менять)
+	FD_DEMO_DIR = "C:\\temp\\foredoc";
+	FD_DEMO_FILE = "fore.json";
+	// Сборка по умолчанию для демо-выгрузки
+	FD_DEMO_IDS = "SCHEDULER";
+	// Перевод строки (как в проекте: #13 + #10)
+	FD_CRLF = #13 + #10;
 
 // --- true/false ------------------------------------------------------------------
 Function BoolText(V: Boolean): String;
@@ -26,6 +37,15 @@ Begin
 	End If;
 	Return "false";
 End Function BoolText;
+
+// --- OK/FAIL для отчёта самопроверки ---------------------------------------------
+Function PassText(Ok: Boolean): String;
+Begin
+	If Ok Then
+		Return "OK";
+	End If;
+	Return "FAIL";
+End Function PassText;
 
 // --- JSON: экранирование строки -------------------------------------------------
 // В Fore нет escape-последовательностей в строках (кавычка и обратный слэш задаются
@@ -151,7 +171,8 @@ End Function JsonParams;
 // --- JSON: метод/конструктор -----------------------------------------------------
 Function JsonSub(M: IForeSub): String;
 Var
-	Kind, ResultName, Access: String;
+	Kind, ResultName, Access, Doc: String;
+	Params: IForeSubParams;
 Begin
 	Kind := "sub";
 	If M.IsConstructor Then
@@ -161,16 +182,38 @@ Begin
 			Kind := "function";
 		End If;
 	End If;
-	ResultName := M.ResultName;
-	Access := JsonAccess(M.SubAccessSpecificatorKind);
+	ResultName := "";
+	Try
+		ResultName := M.ResultName;
+	Except On e: Exception Do
+		ResultName := "";
+	End Try;
+	Access := "public";
+	Try
+		Access := JsonAccess(M.SubAccessSpecificatorKind);
+	Except On e: Exception Do
+		Access := "public";
+	End Try;
+	Params := Null;
+	Try
+		Params := M.Params;
+	Except On e: Exception Do
+		Params := Null;
+	End Try;
+	Doc := "";
+	Try
+		Doc := M.XMLDocumentation;
+	Except On e: Exception Do
+		Doc := "";
+	End Try;
 	Return "{"
 		+ #34 + "name" + #34 + ": " + #34 + JsonStr(M.Name) + #34
 		+ ", " + #34 + "kind" + #34 + ": " + #34 + Kind + #34
 		+ ", " + #34 + "access" + #34 + ": " + #34 + Access + #34
 		+ ", " + #34 + "static" + #34 + ": " + BoolText(M.IsStatic)
 		+ ", " + #34 + "result" + #34 + ": " + #34 + JsonStr(ResultName) + #34
-		+ ", " + #34 + "params" + #34 + ": " + JsonParams(M.Params)
-		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(M.XMLDocumentation)) + #34
+		+ ", " + #34 + "params" + #34 + ": " + JsonParams(Params)
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(Doc)) + #34
 		+ ", " + #34 + "line" + #34 + ": 0"
 		+ "}";
 End Function JsonSub;
@@ -178,12 +221,20 @@ End Function JsonSub;
 // --- JSON: свойство --------------------------------------------------------------
 // Тип свойства через IForeProperty не доступен — заполняется только имя и описание.
 Function JsonProperty(P: IForeProperty): String;
+Var
+	Doc: String;
 Begin
+	Doc := "";
+	Try
+		Doc := P.XMLDocumentation;
+	Except On e: Exception Do
+		Doc := "";
+	End Try;
 	Return "{"
 		+ #34 + "name" + #34 + ": " + #34 + JsonStr(P.Name) + #34
 		+ ", " + #34 + "type" + #34 + ": " + #34 + #34
 		+ ", " + #34 + "access" + #34 + ": " + #34 + "public" + #34
-		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(P.XMLDocumentation)) + #34
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(Doc)) + #34
 		+ ", " + #34 + "line" + #34 + ": 0"
 		+ "}";
 End Function JsonProperty;
@@ -191,7 +242,7 @@ End Function JsonProperty;
 // --- JSON: класс/интерфейс/перечисление -------------------------------------------
 Function JsonClass(C: IForeClass): String;
 Var
-	Kind, Parent, Access, Subs, Props: String;
+	Kind, Parent, Access, Subs, Props, Doc: String;
 	I: Integer;
 	M: IForeSub;
 	P: IForeProperty;
@@ -203,8 +254,24 @@ Begin
 		Case ForeClassType.Enum_:
 			Kind := "enum";
 	End Select;
-	Parent := C.ParentName;
-	Access := JsonAccess(C.ClassAccessSpecificatorKind);
+	Parent := "";
+	Try
+		Parent := C.ParentName;
+	Except On e: Exception Do
+		Parent := "";
+	End Try;
+	Access := "private";
+	Try
+		Access := JsonAccess(C.ClassAccessSpecificatorKind);
+	Except On e: Exception Do
+		Access := "private";
+	End Try;
+	Doc := "";
+	Try
+		Doc := C.XMLDocumentation;
+	Except On e: Exception Do
+		Doc := "";
+	End Try;
 
 	Subs := "";
 	I := 0;
@@ -233,7 +300,7 @@ Begin
 		+ ", " + #34 + "kind" + #34 + ": " + #34 + Kind + #34
 		+ ", " + #34 + "parent" + #34 + ": " + #34 + JsonStr(Parent) + #34
 		+ ", " + #34 + "access" + #34 + ": " + #34 + Access + #34
-		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(C.XMLDocumentation)) + #34
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(Doc)) + #34
 		+ ", " + #34 + "line" + #34 + ": 0"
 		+ ", " + #34 + "fields" + #34 + ": []"
 		+ ", " + #34 + "methods" + #34 + ": [" + Subs + "]"
@@ -295,7 +362,7 @@ End Function JsonAssembly;
 // Возвращает текст JSON (он же записан в файл); при фатальной ошибке — "".
 Function ForeDocExport(Ids, OutPath: String): String;
 Var
-	Rest, One, Part, Arr, Text: String;
+	Rest, One, Part, Arr, Text, Dir: String;
 	P, Count: Integer;
 	Writer: ITextWriter;
 Begin
@@ -330,13 +397,25 @@ Begin
 	End While;
 
 	Text := "{"
-		+ #34 + "generated" + #34 + ": " + #34 + JsonStr(DateTime.Now.ToString) + #34
+		+ #34 + "version" + #34 + ": " + #34 + FD_VERSION + #34
+		+ ", " + #34 + "generated" + #34 + ": " + #34 + JsonStr(DateTime.Now.ToString) + #34
 		+ ", " + #34 + "source" + #34 + ": " + #34 + "FOREDOC_EXPORT.fore" + #34
 		+ ", " + #34 + "title" + #34 + ": " + #34 + #34
 		+ ", " + #34 + "assemblies" + #34 + ": [" + Arr + "]"
 		+ "}";
 
 	Try
+		Dir := "";
+		Try
+			Dir := Path.GetDirectoryName(OutPath);
+		Except On e: Exception Do
+			Dir := "";
+		End Try;
+		If Dir <> "" Then
+			If Not Directory.Exists(Dir) Then
+				Directory.CreateDirectory(Dir);
+			End If;
+		End If;
 		Writer := File.OpenTextWriter(OutPath, False);
 		Try
 			Writer.Encoding := CodePage.UTF8;      // строго до первой записи
@@ -353,3 +432,122 @@ Begin
 	Debug.WriteLine("FOREDOC_EXPORT: сборок " + Count.ToString + " -> " + OutPath);
 	Return Text;
 End Function ForeDocExport;
+
+// --- Демо-выгрузка (для теста на стенде) ------------------------------------------
+// Пишет FD_DEMO_IDS в FD_DEMO_DIR\FD_DEMO_FILE и возвращает путь к файлу.
+Function ForeDocExportDemo: String;
+Var
+	FullPath: String;
+Begin
+	FullPath := FD_DEMO_DIR + "\\" + FD_DEMO_FILE;
+	If Not Directory.Exists(FD_DEMO_DIR) Then
+		Directory.CreateDirectory(FD_DEMO_DIR);
+	End If;
+	ForeDocExport(FD_DEMO_IDS, FullPath);
+	Return FullPath;
+End Function ForeDocExportDemo;
+
+// --- Сколько раз подстрока встречается в тексте ------------------------------------
+Function CountText(S, Sub: String): Integer;
+Var
+	P, N: Integer;
+	Rest: String;
+Begin
+	N := 0;
+	Rest := S;
+	P := Rest.IndexOf(Sub);
+	While P >= 0 Do
+		N := N + 1;
+		Rest := Rest.SubString(P + Sub.Length, Rest.Length - P - Sub.Length);
+		P := Rest.IndexOf(Sub);
+	End While;
+	Return N;
+End Function CountText;
+
+// --- Строка отчёта самопроверки ---------------------------------------------------
+Function TestLine(N: Integer; Name: String; Ok: Boolean; Details: String): String;
+Var
+	R: String;
+Begin
+	R := N.ToString + ". " + Name + ": " + PassText(Ok);
+	If Details <> "" Then
+		R := R + " [" + Details + "]";
+	End If;
+	Return R + FD_CRLF;
+End Function TestLine;
+
+// --- Самопроверка без репозитория -------------------------------------------------
+// Проверяет экранирование JSON, XML-комментарии и перечисление доступа.
+// Возвращает построчный отчёт «N. проверка: OK/FAIL [детали]» и итог.
+Function ForeDocSelfTest: String;
+Var
+	R, S, J, BS, Q: String;
+	Ok: Boolean;
+	N, Fails: Integer;
+Begin
+	BS := "" + #92;
+	Q := "" + #34;
+	R := "FOREDOC_EXPORT " + FD_VERSION + " — самопроверка" + FD_CRLF;
+	N := 0;
+
+	// 1. Обычный текст не меняется
+	N := N + 1;
+	Ok := JsonStr("abc") = "abc";
+	R := R + TestLine(N, "JsonStr(plain)", Ok, "");
+
+	// 2. Кавычка экранируется как \" (ровно одна обратная косая)
+	N := N + 1;
+	S := "a" + Q + "b";
+	J := JsonStr(S);
+	Ok := (J.Length = 4) And (J.IndexOf(BS) = 1);
+	R := R + TestLine(N, "JsonStr(quote)", Ok, J);
+
+	// 3. Обратная косая удваивается
+	N := N + 1;
+	S := "a" + BS + "b";
+	J := JsonStr(S);
+	Ok := J.Length = 4;
+	R := R + TestLine(N, "JsonStr(backslash)", Ok, J);
+
+	// 4. Переводы строк заменяются на \n
+	N := N + 1;
+	S := "a" + FD_CRLF + "b";
+	J := JsonStr(S);
+	Ok := (J.IndexOf(BS + "n") >= 0) And (J.IndexOf(FD_CRLF) < 0);
+	R := R + TestLine(N, "JsonStr(newline)", Ok, J);
+
+	// 5. Теги XML-комментария вырезаются
+	N := N + 1;
+	Ok := XmlDocText("<summary>Привет</summary>") = "Привет";
+	R := R + TestLine(N, "XmlDocText(summary)", Ok, "");
+
+	// 6. <param name="a"> превращается в текст и не оставляет тегов
+	N := N + 1;
+	S := XmlDocText("<param name=" + Q + "a" + Q + ">значение</param>");
+	Ok := (S.IndexOf("<") < 0) And (S.IndexOf("a") >= 0) And (S.IndexOf("значение") >= 0);
+	R := R + TestLine(N, "XmlDocText(param)", Ok, S);
+
+	// 7. BoolText
+	N := N + 1;
+	Ok := (BoolText(True) = "true") And (BoolText(False) = "false");
+	R := R + TestLine(N, "BoolText", Ok, "");
+
+	// 8. Перечисление доступа
+	N := N + 1;
+	Ok := (JsonAccess(AccessSpecificatorKind.Public_) = "public")
+		And (JsonAccess(AccessSpecificatorKind.Private_) = "private");
+	R := R + TestLine(N, "JsonAccess", Ok, "");
+
+	// 9. Константы формата
+	N := N + 1;
+	Ok := (FD_ID_SEP = ";") And (FD_CRLF.Length = 2);
+	R := R + TestLine(N, "consts", Ok, "");
+
+	Fails := CountText(R, ": FAIL");
+	If Fails = 0 Then
+		R := R + "ИТОГ: все проверки пройдены" + FD_CRLF;
+	Else
+		R := R + "ИТОГ: ошибок " + Fails.ToString + FD_CRLF;
+	End If;
+	Return R;
+End Function ForeDocSelfTest;

@@ -135,32 +135,58 @@ powershell -File build-docs.ps1 -Json build\fore-stand.json -SkipScan
 ```
 Doxyfile                    конфигурация Doxygen (Markdown-маршрут)
 build-docs.ps1              весь конвейер одной командой
+docs/STAND-TEST.md          план тестирования на стенде
 tools/fore2json.py          разбор .fore → JSON
 tools/fore2md.py            JSON → docs/generated/*.md (+ mainpage)
 tools/foremd.py             рендеринг Markdown-страниц (используется fore2md и doxyfore)
 tools/doxyfore.py           входной фильтр Doxygen (.fore → Markdown в stdout)
 tools/doxyfore.cmd          обёртка фильтра для Windows
+tools/forecheck.py          проверка JSON и сравнение источников
+tools/fore.schema.json      JSON-схема выгрузки (справочно)
 fore/FOREDOC_EXPORT.fore    выгрузка метаданных со стенда (Fore, API Форсайт)
+tests/                      юнит-тесты и образцы выгрузки
 docs/generated/             сгенерированные страницы (артефакт)
 build/                      fore.json и HTML (артефакт)
 ```
 
 ## Тесты
 
-Разбор и рендеринг покрыты юнит-тестами без Doxygen (эталонный модуль — `tests/sample.fore`):
-
 ```powershell
+# юнит-тесты разбора и рендеринга (эталонный tests/sample.fore)
 python -m unittest discover -s tests -v
+
+# проверка структуры выгрузки и сравнение двух источников
+python tools/forecheck.py build/fore.json
+python tools/forecheck.py tests/stand-export.sample.json --compare build/fore.json
 ```
+
+`tests/stand-export.sample.json` — выгрузка «в форме стенда» (без полей и констант,
+с XML-комментариями): на ней проверяется, что маршрут стенда даёт те же страницы.
+
+## Тестирование на стенде
+
+Модуль `fore/FOREDOC_EXPORT.fore` (версия 1.0) готов к проверке на стенде:
+
+* `ForeDocSelfTest` — 9 проверок экранирования JSON/XML-комментариев без обращения
+  к репозиторию, возвращает текстовый отчёт;
+* `ForeDocExportDemo` — пишет `C:\temp\foredoc\fore.json` и возвращает путь;
+* `ForeDocExport(Ids, OutPath)` — выгрузка набора сборок; ошибка одной сборки не
+  срывает остальные;
+* запись файла — UTF-8 (`File.OpenTextWriter` + `CodePage.UTF8`), каталог создаётся.
+
+Полный пошаговый план, ожидаемые результаты, чек-лист и таблица типовых проблем —
+в [docs/STAND-TEST.md](docs/STAND-TEST.md).
 
 ## Проверено
 
 * Doxygen 1.13.2, Python 3.14, Windows.
 * 17 модулей `F:\Scheduler Tasks\Fore`: 28 классов, 331 глобальная процедура/функция,
-  ещё ~200 методов внутри классов.
+  ещё ~200 методов внутри классов; `forecheck` — структура корректна.
 * Оба маршрута: HTML-страницы, анкоры, таблицы, перекрёстные ссылки, кириллица.
+* Стендовый JSON (симуляция `tests/stand-export.sample.json`) собирается в HTML
+  без полей и констант — страницы, классы, методы и описания на месте.
 * `FOREDOC_EXPORT.fore` — линтер проекта: 0 предупреждений (компиляция и запуск —
-  на стенде).
+  на стенде, см. docs/STAND-TEST.md).
 
 ## Ссылки
 

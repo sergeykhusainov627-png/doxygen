@@ -1,0 +1,89 @@
+{
+  "version": "1.0",
+  "generated": "2026-12-09T14:40:00+05:00",
+  "source": "FOREDOC_EXPORT.fore",
+  "title": "",
+  "assemblies": [
+    {
+      "id": "SAMPLE_LIB",
+      "title": "SAMPLE_LIB",
+      "file": "",
+      "summary": "",
+      "meta": { "refs": "" },
+      "classes": [
+        {
+          "name": "TPoint",
+          "kind": "class",
+          "parent": "Object",
+          "access": "public",
+          "summary": "Точка на плоскости",
+          "line": 0,
+          "fields": [],
+          "methods": [
+            {
+              "name": "Create",
+              "kind": "constructor",
+              "access": "public",
+              "static": false,
+              "result": "",
+              "summary": "Создать точку",
+              "line": 0,
+              "params": [
+                { "name": "AX", "type": "Double", "default": "", "is_var": false },
+                { "name": "AY", "type": "Double", "default": "", "is_var": false }
+              ]
+            },
+            {
+              "name": "Length",
+              "kind": "function",
+              "access": "public",
+              "static": false,
+              "result": "Double",
+              "summary": "Длина радиус-вектора",
+              "line": 0,
+              "params": []
+            }
+          ],
+          "properties": [
+            {
+              "name": "Caption",
+              "type": "",
+              "access": "public",
+              "summary": "Подпись точки",
+              "line": 0
+            }
+          ]
+        }
+      ],
+      "subs": [
+        {
+          "name": "Add",
+          "kind": "function",
+          "access": "public",
+          "static": false,
+          "result": "Integer",
+          "summary": "Сложение двух чисел",
+          "line": 0,
+          "params": [
+            { "name": "A", "type": "Integer", "default": "", "is_var": false },
+            { "name": "B", "type": "Integer", "default": "", "is_var": false }
+          ]
+        },
+        {
+          "name": "Reset",
+          "kind": "sub",
+          "access": "public",
+          "static": false,
+          "result": "",
+          "summary": "Сброс значения",
+          "line": 0,
+          "params": [
+            { "name": "Value", "type": "Integer", "default": "0", "is_var": false }
+          ]
+        }
+      ],
+      "consts": [],
+      "vars": []
+    }
+  ]
+}

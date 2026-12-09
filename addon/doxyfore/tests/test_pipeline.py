@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Автотесты разбора .fore и рендеринга Markdown (без Doxygen).
+"""Автотесты разбора .fore, рендеринга Markdown и выгрузки «со стенда».
 
-Запуск:  python -m unittest discover -s addon/doxyfore/tests -v
+Запуск:  python -m unittest discover -s tests -v
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -15,9 +16,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 
 import fore2json  # noqa: E402
+import forecheck  # noqa: E402
 import foremd     # noqa: E402
 
 SAMPLE = os.path.join(HERE, "sample.fore")
+STAND_JSON = os.path.join(HERE, "stand-export.sample.json")
 
 
 class ForeParseTest(unittest.TestCase):
@@ -93,6 +96,39 @@ class ForeMarkdownTest(unittest.TestCase):
         self.assertEqual(
             anchors, ["m_mod_cls_do", "m_mod_cls_do_2", "m_mod_cls_other"]
         )
+
+
+class StandExportTest(unittest.TestCase):
+    """Выгрузка со стенда: без полей/констант, с XML-описаниями."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        with open(STAND_JSON, "r", encoding="utf-8") as fh:
+            cls.data = json.load(fh)
+        cls.mod = cls.data["assemblies"][0]
+        cls.md = foremd.render_module(cls.mod)
+
+    def test_schema_ok(self) -> None:
+        errors, warns = forecheck.check(self.data)
+        self.assertEqual(errors, [])
+        self.assertEqual(warns, [])
+
+    def test_stats(self) -> None:
+        info = forecheck.stats(self.data)
+        self.assertEqual(info["assemblies"], 1)
+        self.assertEqual(info["classes"], 1)
+        self.assertEqual(info["methods"], 4)
+
+    def test_render_without_fields(self) -> None:
+        self.assertNotIn("| Поле | Тип | Описание |", self.md)
+        self.assertIn("#### Свойства", self.md)
+        self.assertIn("#### Методы", self.md)
+        self.assertIn("Создать точку", self.md)
+        self.assertIn("`Function Length(): Double`", self.md)
+
+    def test_compare_with_itself(self) -> None:
+        lines = forecheck.compare(self.data, self.data)
+        self.assertTrue(any("совпало" in line for line in lines))
 
 
 if __name__ == "__main__":
