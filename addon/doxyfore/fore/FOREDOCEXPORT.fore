@@ -1,0 +1,179 @@
+// ID: FOREDOCEXPORT
+// REFS: Fore;Metabase;Forms;Ui;Io;Collections
+// VER: 1.0
+// Форма для тестирования выгрузки метаданных Fore (см. docs/STAND-TEST.md).
+//
+// Как запустить на стенде:
+//   1) создать форму с идентификатором FOREDOCEXPORT и вставить этот файл;
+//   2) в инспекторе формы привязать событие OnCreate к FOREDOCEXPORTFormOnCreate;
+//   3) открыть форму и нажать кнопки по порядку: «Самопроверка» → «Демо-выгрузка»
+//      → «Выгрузить сборки».
+// Кнопка «Самопроверка» не трогает репозиторий; «Демо-выгрузка» пишет файл
+// (C:\temp\foredoc\fore.json); третья выгружает сборки из поля Id.
+// Лог дублируется в Memo и в Debug.WriteLine.
+
+Class FOREDOCEXPORTForm: Form
+	// --- настройки ---
+	CRLF_: String;                // #13 + #10
+	// --- поля формы ---
+	LblIds: Label;
+	LblOut: Label;
+	EditIds: EditBox;             // идентификаторы сборок через «;»
+	EditOut: EditBox;             // путь к файлу выгрузки
+	BtnSelfTest: Button;
+	BtnDemo: Button;
+	BtnExport: Button;
+	LogMemo: Memo;
+	// --- состояние ---
+	LogText: String;
+
+	// =======================================================================================
+	Sub FOREDOCEXPORTFormOnCreate(Sender: Object; Args: IEventArgs);
+	Begin
+		CRLF_ := #13 + #10;
+		LogText := "";
+		Self.Width := 980;
+		Self.Height := 620;
+		Self.Text := "FOREDOC_EXPORT 1.0 — выгрузка метаданных Fore для Doxygen";
+
+		LblIds := New Label.Create;
+		LblIds.Parent := Self;
+		LblIds.Left := 16;
+		LblIds.Top := 18;
+		LblIds.Width := 150;
+		LblIds.Height := 20;
+		LblIds.Text := "Сборки (Id через «;»):";
+
+		EditIds := New EditBox.Create;
+		EditIds.Parent := Self;
+		EditIds.Left := 176;
+		EditIds.Top := 14;
+		EditIds.Width := 780;
+		EditIds.Height := 26;
+		EditIds.Text := "SCHEDULER;TASKCONTAINERLIB;UIFACTORY";
+
+		LblOut := New Label.Create;
+		LblOut.Parent := Self;
+		LblOut.Left := 16;
+		LblOut.Top := 54;
+		LblOut.Width := 150;
+		LblOut.Height := 20;
+		LblOut.Text := "Файл выгрузки:";
+
+		EditOut := New EditBox.Create;
+		EditOut.Parent := Self;
+		EditOut.Left := 176;
+		EditOut.Top := 50;
+		EditOut.Width := 780;
+		EditOut.Height := 26;
+		EditOut.Text := "C:\temp\foredoc\fore-full.json";
+
+		BtnSelfTest := New Button.Create;
+		BtnSelfTest.Parent := Self;
+		BtnSelfTest.Left := 16;
+		BtnSelfTest.Top := 90;
+		BtnSelfTest.Width := 220;
+		BtnSelfTest.Height := 34;
+		BtnSelfTest.Text := "1. Самопроверка (без репозитория)";
+		BtnSelfTest.OnClick := SelfTestOnClick;
+
+		BtnDemo := New Button.Create;
+		BtnDemo.Parent := Self;
+		BtnDemo.Left := 246;
+		BtnDemo.Top := 90;
+		BtnDemo.Width := 220;
+		BtnDemo.Height := 34;
+		BtnDemo.Text := "2. Демо-выгрузка";
+		BtnDemo.OnClick := DemoOnClick;
+
+		BtnExport := New Button.Create;
+		BtnExport.Parent := Self;
+		BtnExport.Left := 476;
+		BtnExport.Top := 90;
+		BtnExport.Width := 220;
+		BtnExport.Height := 34;
+		BtnExport.Text := "3. Выгрузить сборки";
+		BtnExport.OnClick := ExportOnClick;
+
+		LogMemo := New Memo.Create;
+		LogMemo.Parent := Self;
+		LogMemo.Left := 16;
+		LogMemo.Top := 136;
+		LogMemo.Width := 940;
+		LogMemo.Height := 440;
+		LogMemo.ReadOnly := True;
+		LogMemo.WordWrap := False;
+		LogMemo.ScrollBars := ControlScrollStyle.Both;
+
+		LogLine("Форма готова. Порядок проверки: 1 → 2 → 3.");
+		LogLine("Подробный план и ожидаемые результаты — docs/STAND-TEST.md.");
+	End Sub FOREDOCEXPORTFormOnCreate;
+
+	// =======================================================================================
+	Sub LogLine(Text: String);
+	Begin
+		LogText := LogText + Text + CRLF_;
+		LogMemo.Text := LogText;
+		Debug.WriteLine(Text);
+	End Sub LogLine;
+
+	// =======================================================================================
+	Sub SelfTestOnClick(Sender: Object; Args: IMouseEventArgs);
+	Begin
+		LogLine("=== 1. Самопроверка ===");
+		LogLine(ForeDocSelfTest);
+	End Sub SelfTestOnClick;
+
+	// =======================================================================================
+	Sub DemoOnClick(Sender: Object; Args: IMouseEventArgs);
+	Var
+		P: String;
+	Begin
+		LogLine("=== 2. Демо-выгрузка ===");
+		Try
+			P := ForeDocExportDemo;
+			LogLine("Файл: " + P);
+			LogLine("Проверьте: файл существует, начинается с {\"version\": \"1.0\", кириллица читается.");
+		Except On e: Exception Do
+			LogLine("ОШИБКА демо-выгрузки: " + e.Message);
+		End Try;
+	End Sub DemoOnClick;
+
+	// =======================================================================================
+	Sub ExportOnClick(Sender: Object; Args: IMouseEventArgs);
+	Var
+		Ids, OutPath, Json: String;
+	Begin
+		LogLine("=== 3. Выгрузка сборок ===");
+		Ids := String.Trim(EditIds.Text);
+		OutPath := String.Trim(EditOut.Text);
+		If Ids = "" Then
+			LogLine("ОШИБКА: не заданы идентификаторы сборок.");
+			Return;
+		End If;
+		If OutPath = "" Then
+			LogLine("ОШИБКА: не задан файл выгрузки.");
+			Return;
+		End If;
+		LogLine("Сборки: " + Ids);
+		LogLine("Файл: " + OutPath);
+		Json := "";
+		Try
+			Json := ForeDocExport(Ids, OutPath);
+		Except On e: Exception Do
+			LogLine("ОШИБКА выгрузки: " + e.Message);
+			Return;
+		End Try;
+		If Json = "" Then
+			LogLine("ОШИБКА: выгрузка не выполнена (подробности в Debug.WriteLine).");
+			Return;
+		End If;
+		LogLine("OK: символов " + Json.Length.ToString);
+		If Json.IndexOf("{" + #34 + "version" + #34) = 0 Then
+			LogLine("JSON начинается с version — формат 1.0.");
+		Else
+			LogLine("ВНИМАНИЕ: JSON не начинается с version — проверьте вывод.");
+		End If;
+		LogLine("Пришлите файл выгрузки и этот лог разработчику.");
+	End Sub ExportOnClick;
+End Class FOREDOCEXPORTForm;

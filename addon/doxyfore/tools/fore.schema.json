@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/doxygen/doxygen/addon/doxyfore/fore.schema.json",
+  "title": "Выгрузка метаданных сборок Fore",
+  "description": "Схема JSON, которую формируют tools/fore2json.py (разбор .fore) и fore/FOREDOC_EXPORT.fore (стенд, IForeRuntime.BindToAssembly).",
+  "type": "object",
+  "required": ["assemblies"],
+  "properties": {
+    "version": { "type": "string" },
+    "generated": { "type": "string" },
+    "source": { "type": "string" },
+    "root": { "type": "string" },
+    "title": { "type": "string" },
+    "assemblies": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/assembly" }
+    }
+  },
+  "definitions": {
+    "assembly": {
+      "type": "object",
+      "required": ["id", "classes", "subs"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "file": { "type": "string" },
+        "summary": { "type": "string" },
+        "meta": {
+          "type": "object",
+          "properties": { "refs": { "type": "string" } }
+        },
+        "classes": { "type": "array", "items": { "$ref": "#/definitions/class" } },
+        "subs": { "type": "array", "items": { "$ref": "#/definitions/method" } },
+        "consts": { "type": "array", "items": { "$ref": "#/definitions/constant" } },
+        "vars": { "type": "array", "items": { "$ref": "#/definitions/variable" } }
+      }
+    },
+    "class": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["class", "interface", "enum"] },
+        "parent": { "type": "string" },
+        "access": { "type": "string" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 },
+        "fields": { "type": "array", "items": { "$ref": "#/definitions/field" } },
+        "methods": { "type": "array", "items": { "$ref": "#/definitions/method" } },
+        "properties": { "type": "array", "items": { "$ref": "#/definitions/property" } }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string" },
+        "access": { "type": "string" },
+        "static": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "method": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["sub", "function", "constructor", "destructor"] },
+        "access": { "type": "string" },
+        "static": { "type": "boolean" },
+        "result": { "type": "string" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 },
+        "params": { "type": "array", "items": { "$ref": "#/definitions/param" } }
+      }
+    },
+    "param": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "default": { "type": "string" },
+        "is_var": { "type": "boolean" }
+      }
+    },
+    "property": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string" },
+        "access": { "type": "string" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "constant": {
+      "type": "object",
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "variable": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string" },
+        "summary": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

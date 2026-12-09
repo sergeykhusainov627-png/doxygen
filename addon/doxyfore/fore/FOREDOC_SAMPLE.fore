@@ -1,0 +1,31 @@
+// ID: FOREDOC_SAMPLE
+// REFS: Fore
+// VER: 1.0
+// Сборка-образец для проверки выгрузки метаданных (см. docs/STAND-TEST.md, шаг 4).
+// Ожидаемый результат после ForeDocExport("FOREDOC_SAMPLE", ...):
+//   * класс TSamplePoint с конструктором Create(AX, AY) и функцией Length: Double;
+//   * глобальная функция SampleAdd(A, B): Integer;
+//   * summary из XML-комментариев: «Сборка-образец…», «Создать точку», «Длина радиус-вектора».
+// Модуль ничего не выполняет при загрузке — безопасен для тестового стенда.
+
+/// <summary>Сборка-образец для проверки выгрузки FOREDOC_EXPORT.</summary>
+Class TSamplePoint: Object
+	Public X: Double;
+	Public Y: Double;
+
+	/// <summary>Создать точку</summary>
+	/// <param name="AX">координата X</param>
+	/// <param name="AY">координата Y</param>
+	Public Constructor Create(AX, AY: Double);
+
+	/// <summary>Длина радиус-вектора</summary>
+	Public Function Length: Double;
+End Class TSamplePoint;
+
+/// <summary>Сложение двух чисел</summary>
+/// <param name="A">первое слагаемое</param>
+/// <param name="B">второе слагаемое</param>
+Function SampleAdd(A, B: Integer): Integer;
+Begin
+	Return A + B;
+End Function SampleAdd;
