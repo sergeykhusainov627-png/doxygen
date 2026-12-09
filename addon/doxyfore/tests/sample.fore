@@ -1,0 +1,32 @@
+// ID: SAMPLE_LIB
+// Библиотека примеров для автотестов разбора Fore.
+// Второй строкой описания проверяется склейка шапки.
+
+Const
+	// Предел, используемый в примерах
+	SAMPLE_MAX = 10;
+
+// --- Точка на плоскости ---
+Class TPoint: Object
+	Public X: Double;                        // координата X
+	Public Y: Double;                        // координата Y
+	Public Constructor Create(AX, AY: Double);
+	Public Function Length: Double;          // длина радиус-вектора
+End Class TPoint;
+
+// --- Сложение двух чисел ---
+Function Add(A, B: Integer): Integer;
+Var
+	R: Integer;
+Begin
+	R := A + B;
+	Return R;
+End Function Add;
+
+// --- Процедура без результата ---
+Sub Reset(Value: Integer = 0);
+Begin
+	If Value > 0 Then
+		Debug.WriteLine("reset: " + Value.ToString);
+	End If;
+End Sub Reset;

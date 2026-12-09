@@ -54,6 +54,10 @@ RE_METHOD_START = re.compile(
     r"(?::\s*(?P<result>[A-Za-z_][\w\.]*))?\s*;?\s*$",
     re.I | re.S,
 )
+RE_METHOD_HEAD = re.compile(
+    rf"^(?:(?:{ACCESS})\s+)?{MODIFIERS}(?:Sub|Function|Constructor|Destructor)\s+[A-Za-z_]\w*",
+    re.I,
+)
 RE_METHOD_END = re.compile(
     r"^End\s+(?:Sub|Function|Constructor|Destructor)(?:\s+[A-Za-z_]\w*)?\s*;?\s*$", re.I
 )
@@ -161,13 +165,17 @@ def parse_params(raw: str) -> list[dict]:
 
 
 def join_signature(lines: list[str], start: int) -> tuple[str, int]:
-    """Склеивает многострочное объявление до «;» с учётом вложенности скобок."""
-    buf = lines[start].strip()
+    """Склеивает многострочное объявление до «;» с учётом вложенности скобок.
+
+    Хвостовые комментарии при склейке отбрасываются, иначе строка с «// …» после
+    «;» выглядит как незавершённое объявление и захватывает следующий код.
+    """
+    buf = split_line_comment(lines[start])[0].strip()
     depth = buf.count("(") - buf.count(")")
     i = start
     while (depth > 0 or not buf.rstrip().endswith(";")) and i + 1 < len(lines):
         i += 1
-        nxt = lines[i].strip()
+        nxt = split_line_comment(lines[i])[0].strip()
         buf += " " + nxt
         depth += nxt.count("(") - nxt.count(")")
     return buf, i
@@ -282,6 +290,16 @@ def parse_module(path: str) -> dict:
             i += 1
             continue
 
+        # --- объявление без тела (интерфейсы, прототипы): выходим из «метода»,
+        #     если встретили конструкцию уровня класса ---
+        if scope == "method" and (
+            RE_CLASS_END.match(stripped)
+            or RE_METHOD_HEAD.match(stripped)
+            or RE_PROPERTY_START.match(stripped)
+            or (class_item is not None and RE_FIELD.match(stripped))
+        ):
+            scope = "class" if class_item is not None else "module"
+
         # --- конец метода ---
         if RE_METHOD_END.match(stripped):
             if scope == "method":
@@ -345,13 +363,14 @@ def parse_module(path: str) -> dict:
             continue
 
         # --- метод/конструктор ---
-        m = RE_METHOD_START.match(stripped)
-        if m and scope in ("class", "module"):
+        if RE_METHOD_HEAD.match(stripped) and scope in ("class", "module"):
             sig, last = join_signature(lines, i)
             sig_code, sig_inline = split_line_comment(sig)
-            m2 = RE_METHOD_START.match(sig_code.strip())
-            if m2:
-                m = m2
+            m = RE_METHOD_START.match(sig_code.strip())
+            if not m:
+                # сигнатура не разобралась — пропускаем объявление целиком
+                i = last + 1
+                continue
             method = {
                 "name": m.group("name"),
                 "kind": m.group("kind").lower(),

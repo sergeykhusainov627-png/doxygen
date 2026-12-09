@@ -1,2 +1,4 @@
-build/
+﻿build/
 docs/generated/
+__pycache__/
+*.pyc
