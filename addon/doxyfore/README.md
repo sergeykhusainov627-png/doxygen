@@ -145,6 +145,7 @@ tools/forecheck.py          проверка JSON и сравнение исто
 tools/fore.schema.json      JSON-схема выгрузки (справочно)
 fore/FOREDOC_EXPORT.fore    выгрузка метаданных со стенда (Fore, API Форсайт)
 fore/FOREDOCEXPORT.fore     форма для тестирования на стенде (кнопки + лог)
+fore/FOREDOC_SAMPLE.fore    сборка-образец с XML-комментариями для проверки шага 4
 tests/                      юнит-тесты и образцы выгрузки
 docs/generated/             сгенерированные страницы (артефакт)
 build/                      fore.json и HTML (артефакт)
