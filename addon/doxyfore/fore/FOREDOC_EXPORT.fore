@@ -1,0 +1,355 @@
+// ID: FOREDOC_EXPORT
+// REFS: Fore;Metabase;Io
+// Экспорт метаданных сборок Fore в JSON — вход для tools/fore2md.py (Doxygen).
+//
+// Что выгружается: классы/интерфейсы/перечисления (имя, тип, родитель, доступ,
+// XML-комментарий), их методы (имя, тип, static, доступ, параметры, результат,
+// XML-комментарий), свойства, глобальные процедуры/функции сборки.
+// Ограничение: поля класса через IForeClass не доступны — они извлекаются только
+// разбором .fore (tools/fore2json.py); константы и глобальные Var — там же.
+//
+// Схема JSON совпадает с tools/fore2json.py, поэтому оба источника взаимозаменяемы:
+//     python tools/fore2md.py --json build/fore.json --out docs/generated
+//
+// Пример вызова (код модуля/формы на стенде):
+//     ForeDocExport("SCHEDULER;TASKCONTAINERLIB;UIFACTORY", "F:\\temp\\fore.json");
+
+Const
+	// Разделитель списка идентификаторов сборок в параметре Ids
+	FD_ID_SEP = ";";
+
+// --- true/false ------------------------------------------------------------------
+Function BoolText(V: Boolean): String;
+Begin
+	If V Then
+		Return "true";
+	End If;
+	Return "false";
+End Function BoolText;
+
+// --- JSON: экранирование строки -------------------------------------------------
+// В Fore нет escape-последовательностей в строках (кавычка и обратный слэш задаются
+// кодами #34/#92), поэтому экранирование собирается Replace'ами, а не литералами.
+Function JsonStr(S: String): String;
+Var
+	R, BS, Q, CRLF, TAB: String;
+Begin
+	BS := "" + #92;
+	Q := "" + #34;
+	CRLF := "" + #13 + #10;
+	TAB := "" + #9;
+	R := S;
+	R := String.Replace(R, BS, BS + BS);
+	R := String.Replace(R, Q, BS + Q);
+	R := String.Replace(R, CRLF, BS + "n");
+	R := String.Replace(R, "" + #13, BS + "n");
+	R := String.Replace(R, "" + #10, BS + "n");
+	R := String.Replace(R, TAB, BS + "t");
+	Return R;
+End Function JsonStr;
+
+// --- Модификатор доступа в текст -------------------------------------------------
+Function JsonAccess(K: AccessSpecificatorKind): String;
+Var
+	R: String;
+Begin
+	R := "private";
+	Select Case K
+		Case AccessSpecificatorKind.Private_:
+			R := "private";
+		Case AccessSpecificatorKind.Protected_:
+			R := "protected";
+		Case AccessSpecificatorKind.Public_:
+			R := "public";
+		Case AccessSpecificatorKind.Friend_:
+			R := "friend";
+		Case AccessSpecificatorKind.ProtectedFriend:
+			R := "protected friend";
+	End Select;
+	Return R;
+End Function JsonAccess;
+
+// --- XML-комментарий в плоский текст ---------------------------------------------
+// Убирает теги вида <summary>/</summary>, <param name="a"> превращает в «Параметр a:».
+Function XmlDocText(X: String): String;
+Var
+	R, L, Tail: String;
+	P1, P2: Integer;
+Begin
+	R := X;
+	If R = "" Then
+		Return "";
+	End If;
+	// <param name="a"> -> « Параметр a: »
+	P1 := R.IndexOf("<param name=");
+	While P1 >= 0 Do
+		P2 := R.IndexOf(">", P1);
+		If P2 < 0 Then
+			P1 := -1;
+		Else
+			Tail := R.SubString(P1, P2 - P1);
+			L := String.Replace(Tail, "<param name=", "");
+			L := String.Replace(L, "" + #34, "");
+			L := String.Replace(L, ">", "");
+			R := R.SubString(0, P1) + " Параметр " + L + ": "
+				+ R.SubString(P2 + 1, R.Length - P2 - 1);
+			P1 := R.IndexOf("<param name=");
+		End If;
+	End While;
+	// прочие теги просто вырезаем
+	P1 := R.IndexOf("<");
+	While P1 >= 0 Do
+		P2 := R.IndexOf(">", P1);
+		If P2 < 0 Then
+			P1 := -1;
+		Else
+			R := R.SubString(0, P1) + " " + R.SubString(P2 + 1, R.Length - P2 - 1);
+			P1 := R.IndexOf("<");
+		End If;
+	End While;
+	R := String.Replace(R, "" + #13, " ");
+	R := String.Replace(R, "" + #10, " ");
+	R := String.Replace(R, "" + #9, " ");
+	Return String.Trim(R);
+End Function XmlDocText;
+
+// --- JSON: параметры метода ------------------------------------------------------
+Function JsonParams(P: IForeSubParams): String;
+Var
+	I: Integer;
+	One: IForeSubParam;
+	Name, TypeName: String;
+	IsV: Boolean;
+	R: String;
+Begin
+	R := "[";
+	If Not IsNull(P) Then
+		I := 0;
+		While I <= P.Count - 1 Do
+			One := P.Item(I);
+			Name := "";
+			TypeName := "";
+			IsV := False;
+			If Not IsNull(One) Then
+				Name := One.Name;
+				TypeName := One.TypeName;
+				IsV := One.IsVar;
+			End If;
+			If I > 0 Then
+				R := R + ", ";
+			End If;
+			R := R + "{" + #34 + "name" + #34 + ": " + #34 + JsonStr(Name) + #34
+				+ ", " + #34 + "type" + #34 + ": " + #34 + JsonStr(TypeName) + #34
+				+ ", " + #34 + "default" + #34 + ": " + #34 + #34
+				+ ", " + #34 + "is_var" + #34 + ": " + BoolText(IsV) + "}";
+			I := I + 1;
+		End While;
+	End If;
+	Return R + "]";
+End Function JsonParams;
+
+// --- JSON: метод/конструктор -----------------------------------------------------
+Function JsonSub(M: IForeSub): String;
+Var
+	Kind, ResultName, Access: String;
+Begin
+	Kind := "sub";
+	If M.IsConstructor Then
+		Kind := "constructor";
+	Else
+		If M.IsResult Then
+			Kind := "function";
+		End If;
+	End If;
+	ResultName := M.ResultName;
+	Access := JsonAccess(M.SubAccessSpecificatorKind);
+	Return "{"
+		+ #34 + "name" + #34 + ": " + #34 + JsonStr(M.Name) + #34
+		+ ", " + #34 + "kind" + #34 + ": " + #34 + Kind + #34
+		+ ", " + #34 + "access" + #34 + ": " + #34 + Access + #34
+		+ ", " + #34 + "static" + #34 + ": " + BoolText(M.IsStatic)
+		+ ", " + #34 + "result" + #34 + ": " + #34 + JsonStr(ResultName) + #34
+		+ ", " + #34 + "params" + #34 + ": " + JsonParams(M.Params)
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(M.XMLDocumentation)) + #34
+		+ ", " + #34 + "line" + #34 + ": 0"
+		+ "}";
+End Function JsonSub;
+
+// --- JSON: свойство --------------------------------------------------------------
+// Тип свойства через IForeProperty не доступен — заполняется только имя и описание.
+Function JsonProperty(P: IForeProperty): String;
+Begin
+	Return "{"
+		+ #34 + "name" + #34 + ": " + #34 + JsonStr(P.Name) + #34
+		+ ", " + #34 + "type" + #34 + ": " + #34 + #34
+		+ ", " + #34 + "access" + #34 + ": " + #34 + "public" + #34
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(P.XMLDocumentation)) + #34
+		+ ", " + #34 + "line" + #34 + ": 0"
+		+ "}";
+End Function JsonProperty;
+
+// --- JSON: класс/интерфейс/перечисление -------------------------------------------
+Function JsonClass(C: IForeClass): String;
+Var
+	Kind, Parent, Access, Subs, Props: String;
+	I: Integer;
+	M: IForeSub;
+	P: IForeProperty;
+Begin
+	Kind := "class";
+	Select Case C.ClassType
+		Case ForeClassType.Interface_:
+			Kind := "interface";
+		Case ForeClassType.Enum_:
+			Kind := "enum";
+	End Select;
+	Parent := C.ParentName;
+	Access := JsonAccess(C.ClassAccessSpecificatorKind);
+
+	Subs := "";
+	I := 0;
+	While I <= C.SubsCount - 1 Do
+		M := C.SubItem(I);
+		If I > 0 Then
+			Subs := Subs + ", ";
+		End If;
+		Subs := Subs + JsonSub(M);
+		I := I + 1;
+	End While;
+
+	Props := "";
+	I := 0;
+	While I <= C.PropertiesCount - 1 Do
+		P := C.PropertyItem(I);
+		If I > 0 Then
+			Props := Props + ", ";
+		End If;
+		Props := Props + JsonProperty(P);
+		I := I + 1;
+	End While;
+
+	Return "{"
+		+ #34 + "name" + #34 + ": " + #34 + JsonStr(C.Name) + #34
+		+ ", " + #34 + "kind" + #34 + ": " + #34 + Kind + #34
+		+ ", " + #34 + "parent" + #34 + ": " + #34 + JsonStr(Parent) + #34
+		+ ", " + #34 + "access" + #34 + ": " + #34 + Access + #34
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + JsonStr(XmlDocText(C.XMLDocumentation)) + #34
+		+ ", " + #34 + "line" + #34 + ": 0"
+		+ ", " + #34 + "fields" + #34 + ": []"
+		+ ", " + #34 + "methods" + #34 + ": [" + Subs + "]"
+		+ ", " + #34 + "properties" + #34 + ": [" + Props + "]"
+		+ "}";
+End Function JsonClass;
+
+// --- JSON: одна сборка -----------------------------------------------------------
+Function JsonAssembly(AsmId: String): String;
+Var
+	Svc: IForeServices;
+	Rt: IForeRuntime;
+	A: IForeAssembly;
+	I: Integer;
+	Classes, Subs: String;
+Begin
+	Svc := MetabaseClass.Active As IForeServices;
+	Rt := Svc.GetRuntime;
+	A := Rt.BindToAssembly(AsmId);          // здесь сборка компилируется; ошибки — исключением
+	If IsNull(A) Then
+		Return "";
+	End If;
+
+	Classes := "";
+	I := 0;
+	While I <= A.ClassesCount - 1 Do
+		If I > 0 Then
+			Classes := Classes + ", ";
+		End If;
+		Classes := Classes + JsonClass(A.ClassItem(I));
+		I := I + 1;
+	End While;
+
+	Subs := "";
+	I := 0;
+	While I <= A.SubsCount - 1 Do
+		If I > 0 Then
+			Subs := Subs + ", ";
+		End If;
+		Subs := Subs + JsonSub(A.SubItem(I));
+		I := I + 1;
+	End While;
+
+	Return "{"
+		+ #34 + "id" + #34 + ": " + #34 + JsonStr(AsmId) + #34
+		+ ", " + #34 + "title" + #34 + ": " + #34 + JsonStr(AsmId) + #34
+		+ ", " + #34 + "file" + #34 + ": " + #34 + #34
+		+ ", " + #34 + "summary" + #34 + ": " + #34 + #34
+		+ ", " + #34 + "meta" + #34 + ": {" + #34 + "refs" + #34 + ": " + #34 + #34 + "}"
+		+ ", " + #34 + "classes" + #34 + ": [" + Classes + "]"
+		+ ", " + #34 + "subs" + #34 + ": [" + Subs + "]"
+		+ ", " + #34 + "consts" + #34 + ": []"
+		+ ", " + #34 + "vars" + #34 + ": []"
+		+ "}";
+End Function JsonAssembly;
+
+// --- Выгрузка набора сборок в JSON-файл -------------------------------------------
+// Ids — идентификаторы сборок через «;»; OutPath — полный путь к .json (UTF-8).
+// Возвращает текст JSON (он же записан в файл); при фатальной ошибке — "".
+Function ForeDocExport(Ids, OutPath: String): String;
+Var
+	Rest, One, Part, Arr, Text: String;
+	P, Count: Integer;
+	Writer: ITextWriter;
+Begin
+	Rest := Ids;
+	Arr := "";
+	Count := 0;
+	While Rest <> "" Do
+		P := Rest.IndexOf(FD_ID_SEP);
+		If P < 0 Then
+			One := String.Trim(Rest);
+			Rest := "";
+		Else
+			One := String.Trim(Rest.SubString(0, P));
+			Rest := Rest.SubString(P + 1, Rest.Length - P - 1);
+		End If;
+		If One <> "" Then
+			Part := "";
+			Try
+				Part := JsonAssembly(One);
+			Except On e: Exception Do
+				Debug.WriteLine("FOREDOC_EXPORT: сборка «" + One + "» — " + e.Message);
+				Part := "";
+			End Try;
+			If Part <> "" Then
+				If Count > 0 Then
+					Arr := Arr + ", ";
+				End If;
+				Arr := Arr + Part;
+				Count := Count + 1;
+			End If;
+		End If;
+	End While;
+
+	Text := "{"
+		+ #34 + "generated" + #34 + ": " + #34 + JsonStr(DateTime.Now.ToString) + #34
+		+ ", " + #34 + "source" + #34 + ": " + #34 + "FOREDOC_EXPORT.fore" + #34
+		+ ", " + #34 + "title" + #34 + ": " + #34 + #34
+		+ ", " + #34 + "assemblies" + #34 + ": [" + Arr + "]"
+		+ "}";
+
+	Try
+		Writer := File.OpenTextWriter(OutPath, False);
+		Try
+			Writer.Encoding := CodePage.UTF8;      // строго до первой записи
+		Except On e: Exception Do
+			Debug.WriteLine("FOREDOC_EXPORT: кодировка не задана — " + e.Message);
+		End Try;
+		Writer.WriteString(Text);
+		Writer.Flush;
+	Except On e: Exception Do
+		Debug.WriteLine("FOREDOC_EXPORT: файл не записан — " + e.Message);
+		Return "";
+	End Try;
+
+	Debug.WriteLine("FOREDOC_EXPORT: сборок " + Count.ToString + " -> " + OutPath);
+	Return Text;
+End Function ForeDocExport;

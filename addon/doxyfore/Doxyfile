@@ -1,0 +1,41 @@
+# Doxyfile — документация API модулей Fore.
+#
+# Doxygen не знает язык Fore, поэтому конвейер такой:
+#   1) tools/fore2json.py  — .fore  -> build/fore.json   (или выгрузка со стенда);
+#   2) tools/fore2md.py    — JSON   -> docs/generated/*.md;
+#   3) doxygen Doxyfile    — Markdown -> HTML.
+#
+# Запуск целиком:  pwsh -File build-docs.ps1
+# Только Doxygen:  doxygen Doxyfile
+
+PROJECT_NAME           = "Планировщик задач — API Fore"
+PROJECT_BRIEF          = "Документация модулей Fore, сгенерированная из исходников"
+OUTPUT_DIRECTORY       = build/docs
+
+INPUT                  = docs/generated
+FILE_PATTERNS          = *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = docs/generated/mainpage.md
+
+OUTPUT_LANGUAGE        = Russian
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+HTML_DYNAMIC_SECTIONS  = YES
+DISABLE_INDEX          = NO
+SEARCHENGINE           = YES
+
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
+
+# Markdown-страницы описывают всё сами: страницы файлов .fore не нужны.
+SHOW_FILES             = NO
+SHOW_NAMESPACES        = NO
+AUTOLINK_SUPPORT       = NO
+
+# Диаграммы связей классов в Markdown-режиме не строятся — DOT не требуется.
+HAVE_DOT               = NO
